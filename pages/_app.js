@@ -1,6 +1,8 @@
 // import '@/styles/animate.css' // @see https://animate.style/
 import '@/styles/globals.css'
 import '@/styles/utility-patterns.css'
+import '@/styles/culture.css'
+import CultureShell from '@/components/culture/Shell'
 
 // core styles shared by all of react-notion-x (required)
 import 'react-notion-x/src/styles.css' // 原版的react-notion-x
@@ -83,13 +85,14 @@ const MyApp = ({ Component, pageProps }) => {
   )
 
   const enableClerk = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
-  const content = (
+  const content = Component.culture ? (
+    <AppErrorBoundary><CultureShell><Component {...pageProps} /></CultureShell></AppErrorBoundary>
+  ) : (
     <AppErrorBoundary>
       <GlobalContextProvider {...pageProps}>
-        <GLayout {...pageProps}>
-          <SEO {...pageProps} />
-          <Component {...pageProps} />
-        </GLayout>
+        <CultureShell post={!Component.culture ? pageProps.post : null}>
+          {Component.culture ? <Component {...pageProps} /> : <div className='cw-legacy'><GLayout {...pageProps}><SEO {...pageProps} /><Component {...pageProps} /></GLayout></div>}
+        </CultureShell>
         <PWAInstaller NOTION_CONFIG={pageProps?.NOTION_CONFIG} />
         <ExternalPlugins {...pageProps} />
       </GlobalContextProvider>
@@ -97,7 +100,7 @@ const MyApp = ({ Component, pageProps }) => {
   )
   return (
     <>
-      {enableClerk ? (
+      {enableClerk && !Component.culture ? (
         <ClerkProvider localization={zhCN}>{content}</ClerkProvider>
       ) : (
         content

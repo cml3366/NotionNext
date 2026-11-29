@@ -10,11 +10,12 @@ import { formatNotionBlock } from '@/lib/db/notion/getPostBlocks'
 import { generateRobotsTxt } from '@/lib/utils/robots.txt'
 import { generateRss, shouldGenerateRssForLocale } from '@/lib/utils/rss'
 import { generateSitemapXml } from '@/lib/utils/sitemap.xml'
-import { DynamicLayout } from '@/themes/theme'
 import { generateRedirectJson } from '@/lib/utils/redirect'
 import { checkDataFromAlgolia } from '@/lib/plugins/algolia'
 import pLimit from 'p-limit'
 import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
+import CultureHome from '@/components/culture/Home'
+import { publicPosts } from '@/lib/culture/catalog'
 
 /**
  * 首页布局
@@ -22,9 +23,9 @@ import { adapterNotionBlockMap } from '@/lib/utils/notion.util'
  * @returns
  */
 const Index = props => {
-  const theme = siteConfig('THEME', BLOG.THEME, props.NOTION_CONFIG)
-  return <DynamicLayout theme={theme} layoutName='LayoutIndex' {...props} />
+  return <CultureHome posts={props.culturePosts || publicPosts(props)} />
 }
+Index.culture = true
 
 /**
  * SSG 获取数据
@@ -133,7 +134,7 @@ export async function getStaticProps(req) {
   delete props.allPages
 
   return {
-    props,
+    props: { culturePosts: publicPosts(props) },
     revalidate: process.env.EXPORT
       ? undefined
       : siteConfig(

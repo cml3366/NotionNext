@@ -10,6 +10,7 @@ import {
 } from '@/lib/sitemap-utils'
 import { extractLangId, extractLangPrefix } from '@/lib/utils/pageId'
 import { getServerSideSitemap } from 'next-sitemap'
+import { culturePaths } from '@/lib/culture/sitemap'
 
 export const getServerSideProps = async ctx => {
   let fields = []
@@ -33,6 +34,7 @@ export const getServerSideProps = async ctx => {
     fields = fields.concat(localeFields)
   }
 
+  fields = fields.concat(culturePaths().map(slug => ({loc:buildSitemapLoc({baseUrl:'https://www.cml3366.cn',slug}),changefreq:'weekly'})))
   fields = getUniqueFields(fields)
 
   // 缓存
