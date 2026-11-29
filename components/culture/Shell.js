@@ -1,7 +1,8 @@
 import Head from 'next/head'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Icon from './Icon'
 
 const navigation = [
   ['思想与研究', '/explore'],
@@ -31,20 +32,24 @@ export function PageMeta({
   )
 }
 
-export function BookCover({ small = false }) {
+export function BookCover({ small = false, book }) {
+  const newer = book?.slug === 'yiliang'
   return (
     <div
-      className={`cw-book ${small ? 'cw-book-small' : ''}`}
-      aria-label='盈虚赋，陈茂林著'
+      className={`cw-book ${small ? 'cw-book-small' : ''} ${newer ? 'cw-book-yiliang' : ''}`}
+      aria-label={`${book?.title || '盈虚赋'}，陈茂林著`}
     >
       <span className='cw-book-author'>陈茂林 著</span>
-      <span className='cw-book-title'>盈虚赋</span>
-      <span className='cw-book-subtitle'>权力、阶层与财赋之周期</span>
-      <span className='cw-book-seal'>盈虚</span>
+      <span className='cw-book-title'>{book?.title || '盈虚赋'}</span>
+      <span className='cw-book-subtitle'>
+        {book?.subtitle || '权力、阶层与财赋之周期'}
+      </span>
+      <span className='cw-book-seal'>{newer ? '会通' : '盈虚'}</span>
       <span className='cw-book-line' />
       <span className='cw-book-footer'>
-        YING XU FU
-        <br />A STUDY OF CYCLES
+        {book?.en || 'YING XU FU'}
+        <br />
+        {book?.footer || 'A STUDY OF CYCLES'}
       </span>
     </div>
   )
@@ -53,7 +58,17 @@ export function BookCover({ small = false }) {
 export default function Shell({ children, post }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
-  const reader = router.pathname.startsWith('/books/yingxu/')
+  const reader = router.pathname.endsWith('/[chapter]')
+  useEffect(() => {
+    setOpen(false)
+  }, [router.asPath])
+  useEffect(() => {
+    const close = e => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('keydown', close)
+    return () => document.removeEventListener('keydown', close)
+  }, [])
   return (
     <div className={`cw-site ${reader ? 'cw-reader-site' : ''}`}>
       <a href='#cw-content' className='cw-skip'>
@@ -72,6 +87,7 @@ export default function Shell({ children, post }) {
           </span>
         </Link>
         <nav
+          id='cw-main-navigation'
           className={open ? 'cw-nav cw-nav-open' : 'cw-nav'}
           aria-label='主导航'
         >
@@ -95,12 +111,20 @@ export default function Shell({ children, post }) {
             type='button'
             aria-label={open ? '收起导航' : '展开导航'}
             aria-expanded={open}
+            aria-controls='cw-main-navigation'
             onClick={() => setOpen(!open)}
           >
             {open ? '关闭' : '菜单'}
           </button>
         </div>
       </header>
+      {open && (
+        <button
+          className='cw-menu-backdrop'
+          aria-label='关闭导航'
+          onClick={() => setOpen(false)}
+        />
+      )}
       <main id='cw-content' tabIndex={-1}>
         {post?.title && (
           <div className='cw-legacy-title cw-wrap'>
@@ -146,6 +170,35 @@ export default function Shell({ children, post }) {
             <span>内容源自思考，交流始于尊重。</span>
           </div>
         </footer>
+      )}
+      {!reader && (
+        <nav className='cw-mobile-dock' aria-label='手机快捷导航'>
+          {[
+            ['/', '首页', 'home'],
+            ['/explore', '探索', 'ideas'],
+            ['/library', '书房', 'book'],
+            ['/account', '我的', 'user']
+          ].map(([href, label, icon]) => (
+            <Link
+              key={href}
+              href={href}
+              aria-current={
+                (
+                  href === '/'
+                    ? router.asPath === '/'
+                    : router.asPath.startsWith(href) ||
+                      (href === '/library' &&
+                        router.asPath.startsWith('/books/'))
+                )
+                  ? 'page'
+                  : undefined
+              }
+            >
+              <Icon name={icon} />
+              <span>{label}</span>
+            </Link>
+          ))}
+        </nav>
       )}
     </div>
   )

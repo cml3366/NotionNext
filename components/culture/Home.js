@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { BookCover, PageMeta, PostList } from './Shell'
 import { topics } from '@/lib/culture/catalog'
-import manifest from '@/content/books/yingxu/manifest.json'
+import { bookSummaries as books } from '@/lib/culture/books'
+import Icon from './Icon'
 
 export default function Home({ posts = [] }) {
   return (
@@ -26,8 +27,8 @@ export default function Home({ posts = [] }) {
               从东西方哲学、国学与科技文化，走向日常的理解与实践。
             </p>
             <div className='cw-button-row'>
-              <Link href='/books/yingxu' className='cw-button cw-button-jade'>
-                阅读《盈虚赋》
+              <Link href='/books/yiliang' className='cw-button cw-button-jade'>
+                新作《易量通赋》
               </Link>
               <Link href='/explore' className='cw-button cw-button-outline'>
                 探索思想与笔记
@@ -35,7 +36,7 @@ export default function Home({ posts = [] }) {
             </div>
             <div className='cw-hero-note'>
               <span className='cw-line-dot' />
-              原创著作《盈虚赋》现已开放免费阅读
+              《易量通赋》《盈虚赋》 · 两部原创著作全文免费
             </div>
           </div>
           <div className='cw-hero-art'>
@@ -43,15 +44,15 @@ export default function Home({ posts = [] }) {
             <div className='cw-orbit cw-orbit-two' />
             <div className='cw-orbit-core' />
             <div className='cw-hero-book'>
-              <BookCover />
+              <BookCover book={books[0]} />
             </div>
             <span className='cw-art-caption'>
-              天地盈虚，与时消息。<small>—《周易·丰·彖传》</small>
+              通其意而存其别。<small>《易量通赋》 · 通而不附</small>
             </span>
             <span className='cw-art-coordinate'>
-              YING / XU
+              YI / QUANTUM
               <br />
-              BALANCE & CHANGE
+              DIALOGUE & DISTINCTION
             </span>
           </div>
         </div>
@@ -90,39 +91,47 @@ export default function Home({ posts = [] }) {
           ))}
         </div>
       </section>
-      <section className='cw-book-feature'>
-        <div className='cw-wrap cw-book-feature-inner'>
-          <div className='cw-feature-art'>
-            <BookCover />
-          </div>
+      <section className='cw-selected-works cw-wrap cw-section'>
+        <div className='cw-section-heading'>
           <div>
-            <span className='cw-eyebrow'>THE AUTHOR’S LIBRARY</span>
+            <span className='cw-eyebrow'>TWO BOOKS. AN OPEN CONVERSATION.</span>
             <h2>
-              盈虚之间，
+              向历史追问，
               <br />
-              看见周期的脉络。
+              与未来对话。
             </h2>
-            <p className='cw-book-subheading'>
-              《盈虚赋》 · 权力、阶层与财赋之周期
-            </p>
-            <p>
-              以赋体贯通历史与现实，讨论权力、财政、土地、阶层、信任与数字技术，追问制度如何面对变化。
-            </p>
-            <div className='cw-book-facts'>
-              <span>
-                <strong>八</strong>卷正文
-              </span>
-              <span>
-                <strong>{Math.round(manifest.characters / 10000)}</strong>万余字
-              </span>
-              <span>
-                <strong>免费</strong>在线阅读
-              </span>
-            </div>
-            <Link href='/books/yingxu' className='cw-button cw-button-dark'>
-              进入阅读
-            </Link>
           </div>
+          <Link href='/library' className='cw-text-link'>
+            走进电子书房 <Icon name='arrow' />
+          </Link>
+        </div>
+        <div className='cw-home-works'>
+          {books.map(book => (
+            <Link
+              href={`/books/${book.slug}`}
+              className={`cw-home-work cw-home-work-${book.slug}`}
+              key={book.slug}
+            >
+              <span className='cw-work-number'>
+                0{book.number === '02' ? 2 : 1} / ORIGINAL WORKS
+              </span>
+              <div className='cw-home-work-cover'>
+                <BookCover book={book} />
+              </div>
+              <div className='cw-home-work-copy'>
+                <span className='cw-eyebrow'>{book.category} · 全文免费</span>
+                <h3>{book.title}</h3>
+                <p>{book.subtitle}</p>
+                <span>
+                  约{Math.round(book.characters / 10000)}万字 ·{' '}
+                  {book.chapterCount}个阅读单元
+                </span>
+                <b>
+                  展开阅读 <Icon name='arrow' />
+                </b>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
       <section className='cw-wrap cw-section'>

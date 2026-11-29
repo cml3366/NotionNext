@@ -3,7 +3,8 @@ import { useRouter } from 'next/router'
 import { useEffect, useRef, useState } from 'react'
 import { PageMeta } from '@/components/culture/Shell'
 import { api } from '@/lib/culture/client'
-import { manifest, readChapter } from '@/lib/culture/books.server'
+import { readChapter } from '@/lib/culture/books.server'
+import { books, getBook } from '@/lib/culture/books'
 
 function ReadBlock({ block, query }) {
   // All HTML was generated from escaped DOCX text by the converter. Search uses
@@ -58,6 +59,8 @@ function ReadBlock({ block, query }) {
 
 export default function Reader({ chapter, book }) {
   const router = useRouter()
+  const [focus, setFocus] = useState(false)
+  const [activeMatch, setActiveMatch] = useState(0)
   const [size, setSize] = useState(20)
   const [night, setNight] = useState(false)
   const [tocOpen, setTocOpen] = useState(false)
@@ -81,25 +84,29 @@ export default function Reader({ chapter, book }) {
   }, [find, chapter.id])
   useEffect(() => {
     try {
-      const prefs = JSON.parse(localStorage.getItem('cw:yingxu:prefs') || '{}')
+      const prefs = JSON.parse(
+        localStorage.getItem(`cw:${book.slug}:prefs`) || '{}'
+      )
       setSize(Math.min(28, Math.max(16, prefs.size || 20)))
       setNight(!!prefs.night)
       setBookmarks(
-        JSON.parse(localStorage.getItem('cw:yingxu:bookmarks') || '[]')
+        JSON.parse(localStorage.getItem(`cw:${book.slug}:bookmarks`) || '[]')
       )
     } catch {}
-  }, [])
+  }, [book.slug])
   useEffect(() => {
     let saved = null
     try {
-      saved = JSON.parse(localStorage.getItem('cw:yingxu:progress') || 'null')
+      saved = JSON.parse(
+        localStorage.getItem(`cw:${book.slug}:progress`) || 'null'
+      )
     } catch {}
     const timer = setTimeout(() => {
       if (saved?.chapter === chapter.id && !window.location.hash)
         window.scrollTo(0, Math.max(0, saved.scroll || 0))
     }, 180)
     if (router.query.cloud === '1') {
-      api('reading/yingxu')
+      api(`reading/${book.slug}`)
         .then(saved => {
           if (saved.chapter === chapter.id)
             window.scrollTo(0, Math.max(0, saved.scroll || 0))
@@ -115,7 +122,7 @@ export default function Reader({ chapter, book }) {
       setProgress(Math.min(100, Math.max(0, ratio * 100)))
       try {
         localStorage.setItem(
-          'cw:yingxu:progress',
+          `cw:${book.slug}:progress`,
           JSON.stringify({
             chapter: chapter.id,
             scroll: window.scrollY,
@@ -134,13 +141,13 @@ export default function Reader({ chapter, book }) {
       clearTimeout(timer)
       window.removeEventListener('scroll', onScroll)
     }
-  }, [chapter.id])
+  }, [book.slug, chapter.id])
   function savePrefs(newSize, newNight) {
     setSize(newSize)
     setNight(newNight)
     try {
       localStorage.setItem(
-        'cw:yingxu:prefs',
+        `cw:${book.slug}:prefs`,
         JSON.stringify({ size: newSize, night: newNight })
       )
     } catch {}
@@ -151,7 +158,7 @@ export default function Reader({ chapter, book }) {
       : [...bookmarks, chapter.id]
     setBookmarks(updated)
     try {
-      localStorage.setItem('cw:yingxu:bookmarks', JSON.stringify(updated))
+      localStorage.setItem(`cw:${book.slug}:bookmarks`, JSON.stringify(updated))
       setMessage(marked ? '已移除本机书签。' : '已加入本机书签。')
     } catch {
       setMessage('浏览器未允许保存书签。')
@@ -159,7 +166,7 @@ export default function Reader({ chapter, book }) {
   }
   async function sync() {
     try {
-      await api('reading/yingxu', {
+      await api(`reading/${book.slug}`, {
         method: 'PUT',
         body: JSON.stringify({
           chapter: chapter.id,
@@ -177,22 +184,40 @@ export default function Reader({ chapter, book }) {
     }
   }
   function clearLocal() {
-    if (!window.confirm('清除当前浏览器中的《盈虚赋》进度、书签和阅读偏好？'))
+    if (
+      !window.confirm(
+        `清除当前浏览器中的《${book.title}》进度、书签和阅读偏好？`
+      )
+    )
       return
     for (const key of ['progress', 'bookmarks', 'prefs'])
-      localStorage.removeItem('cw:yingxu:' + key)
+      localStorage.removeItem(`cw:${book.slug}:` + key)
     setBookmarks([])
     setMessage('已清除本机阅读记录。')
     savePrefs(20, false)
   }
   return (
-    <div className={`cw-reader ${night ? 'cw-reader-night' : ''}`}>
-      <PageMeta title={`${chapter.title} · 盈虚赋`} />
+    <div
+      className={`cw-reader ${night ? 'cw-reader-night' : ''} ${focus ? 'cw-reader-focus' : ''}`}
+    >
+      <PageMeta title={`${chapter.title} · ${book.title}`} />
       <div className='cw-reading-progress' style={{ width: progress + '%' }} />
       <div className='cw-reader-toolbar'>
-        <Link href='/books/yingxu'>盈虚赋</Link>
+        <Link href={`/books/${book.slug}`}>{book.title}</Link>
         <div className='cw-reader-controls'>
-          <button onClick={() => setTocOpen(!tocOpen)} aria-expanded={tocOpen}>
+          <span className='cw-read-position'>
+            {index + 1} / {book.chapters.length}
+          </span>
+          <button aria-pressed={focus} onClick={() => setFocus(!focus)}>
+            {focus ? '退出专注' : '专注'}
+          </button>
+          <button
+            onClick={() => {
+              setFocus(false)
+              setTocOpen(!tocOpen)
+            }}
+            aria-expanded={tocOpen}
+          >
             目录
           </button>
           <button
@@ -223,6 +248,10 @@ export default function Reader({ chapter, book }) {
           className={`cw-reader-toc ${tocOpen ? 'cw-reader-toc-open' : ''}`}
           aria-label='全书目录'
         >
+          <div className='cw-toc-heading'>
+            <span className='cw-eyebrow'>CONTENTS</span>
+            <strong>{book.title}</strong>
+          </div>
           <label>
             <span className='cw-sr-only'>搜索目录</span>
             <input
@@ -238,17 +267,40 @@ export default function Reader({ chapter, book }) {
               type='search'
               placeholder='查找本章文字'
               value={find}
-              onChange={e => setFind(e.target.value)}
+              onChange={e => {
+                setFind(e.target.value)
+                setActiveMatch(0)
+              }}
             />
           </label>
-          {find && <p>{matches} 处匹配</p>}
+          {find && (
+            <div className='cw-find-status' role='status'>
+              <span>{matches} 处匹配</span>
+              <button
+                disabled={!matches}
+                onClick={() => {
+                  const marks = document.querySelectorAll(
+                    '.cw-reader-article mark'
+                  )
+                  const at = activeMatch % marks.length
+                  marks[at]?.scrollIntoView({
+                    block: 'center',
+                    behavior: 'smooth'
+                  })
+                  setActiveMatch(at + 1)
+                }}
+              >
+                下一处
+              </button>
+            </div>
+          )}
           {bookmarks.length > 0 && (
             <details>
               <summary>我的本机书签（{bookmarks.length}）</summary>
               {book.chapters
                 .filter(c => bookmarks.includes(c.id))
                 .map(c => (
-                  <Link key={c.id} href={`/books/yingxu/${c.id}`}>
+                  <Link key={c.id} href={`/books/${book.slug}/${c.id}`}>
                     {c.title}
                   </Link>
                 ))}
@@ -267,7 +319,7 @@ export default function Reader({ chapter, book }) {
                 {chapters.map(c => (
                   <Link
                     key={c.id}
-                    href={`/books/yingxu/${c.id}`}
+                    href={`/books/${book.slug}/${c.id}`}
                     aria-current={c.id === chapter.id ? 'page' : undefined}
                   >
                     {c.title}
@@ -288,9 +340,14 @@ export default function Reader({ chapter, book }) {
               陈茂林 著 · 全文免费 · 阅读单元 {index + 1} /{' '}
               {book.chapters.length}
             </div>
+            {chapter.blocks.length === 0 && (
+              <p className='cw-volume-intro'>
+                本卷章节由下方开始，点击“下一单元”继续阅读。
+              </p>
+            )}
             {chapter.blocks.map((block, i) => (
               <ReadBlock
-                key={chapter.id + '-' + i}
+                key={book.slug + '-' + chapter.id + '-' + i}
                 block={block}
                 query={find}
               />
@@ -303,18 +360,18 @@ export default function Reader({ chapter, book }) {
           )}
           <nav className='cw-reader-chapter-nav' aria-label='章节翻页'>
             {previous && (
-              <Link href={`/books/yingxu/${previous.id}`}>
+              <Link href={`/books/${book.slug}/${previous.id}`}>
                 <small>上一单元</small>
                 {previous.title}
               </Link>
             )}
             {next ? (
-              <Link href={`/books/yingxu/${next.id}`}>
+              <Link href={`/books/${book.slug}/${next.id}`}>
                 <small>下一单元</small>
                 {next.title}
               </Link>
             ) : (
-              <Link href='/books/yingxu'>
+              <Link href={`/books/${book.slug}`}>
                 <small>全书阅读结束</small>返回目录
               </Link>
             )}
@@ -327,13 +384,16 @@ export default function Reader({ chapter, book }) {
 Reader.culture = true
 export function getStaticPaths() {
   return {
-    paths: manifest.chapters.map(c => ({ params: { chapter: c.id } })),
+    paths: books.flatMap(book =>
+      book.chapters.map(c => ({ params: { book: book.slug, chapter: c.id } }))
+    ),
     fallback: false
   }
 }
 export function getStaticProps({ params }) {
-  const chapter = readChapter(params.chapter)
+  const book = getBook(params.book)
+  const chapter = readChapter(params.book, params.chapter)
   if (chapter)
     chapter.blocks = chapter.blocks.map(({ text, ...block }) => block)
-  return chapter ? { props: { chapter, book: manifest } } : { notFound: true }
+  return chapter ? { props: { chapter, book } } : { notFound: true }
 }

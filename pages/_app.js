@@ -2,6 +2,7 @@
 import '@/styles/globals.css'
 import '@/styles/utility-patterns.css'
 import '@/styles/culture.css'
+import '@/styles/culture-editions.css'
 import CultureShell from '@/components/culture/Shell'
 
 // core styles shared by all of react-notion-x (required)

@@ -41,9 +41,16 @@ async def main():
             try:await api.remove_post(ident,two,session)
             except HTTPException as e:assert e.status_code==404;checks+=1
             else:raise AssertionError('Cross-user deletion allowed')
-            await api.save_reading(api.ReadingInput(chapter='c136',scroll=120,ratio=.5),one,session)
-            assert (await api.reading(one,session))['chapter']=='c136';checks+=1
-            assert (await api.reading(two,session))['chapter'] is None;checks+=1
+            await api.save_reading('yingxu',api.ReadingInput(chapter='c136',scroll=120,ratio=.5),one,session)
+            assert (await api.reading('yingxu',one,session))['chapter']=='c136';checks+=1
+            assert (await api.reading('yingxu',two,session))['chapter'] is None;checks+=1
+            await api.save_reading('yiliang',api.ReadingInput(chapter='c058',scroll=80,ratio=.8),one,session)
+            assert (await api.reading('yiliang',one,session))['chapter']=='c058' and (await api.reading('yingxu',one,session))['chapter']=='c136';checks+=1
+            try:await api.save_reading('yiliang',api.ReadingInput(chapter='c059',scroll=0,ratio=0),one,session)
+            except HTTPException as e:assert e.status_code==422;checks+=1
+            else:raise AssertionError('Invalid chapter accepted')
+            await api.delete_reading('yiliang',one,session)
+            assert (await api.reading('yiliang',one,session))['chapter'] is None and (await api.reading('yingxu',one,session))['chapter']=='c136';checks+=1
             await api.remove_post(ident,one,session)
             try:await api.get_post(ident,Request({'type':'http','headers':[]}),session)
             except HTTPException as e:assert e.status_code==404;checks+=1

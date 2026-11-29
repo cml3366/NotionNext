@@ -21,9 +21,9 @@ export default function About() {
       <p>
         《四字国学》《正宗预测》《囚歌》，以及持续整理的《见思录文集》《新易》《新易应用》等作品，构成我的写作与研究脉络。
       </p>
-      <p>《盈虚赋》现已在本站开放全文免费阅读。</p>
-      <Link href='/books/yingxu' className='cw-button cw-button-dark'>
-        阅读《盈虚赋》
+      <p>《盈虚赋》《易量通赋》现已在本站开放全文免费阅读。</p>
+      <Link href='/library' className='cw-button cw-button-dark'>
+        阅读原创著作
       </Link>
       <h2>联系与交流</h2>
       <p>

@@ -104,7 +104,7 @@ class ReportInput(BaseModel):
     reason: str=Field(min_length=2,max_length=1000)
 
 class ReadingInput(BaseModel):
-    chapter: str=Field(pattern=r'^c(?:00[1-9]|0[1-9][0-9]|1[0-2][0-9]|13[0-6])$')
+    chapter: str=Field(pattern=r'^c[0-9]{3}$')
     scroll: int=Field(ge=0,le=10000000)
     ratio: float=Field(ge=0,le=1)
 
@@ -183,25 +183,33 @@ async def report(ident:UUID,body:ReportInput,user:User,db:DB):
     await audit(db,user,'post_reported',ident);await db.commit()
     return {'status':'received'}
 
-@app.get('/v1/reading/yingxu')
-async def reading(user:User,db:DB):
-    result=await db.execute(text("SELECT chapter,scroll,ratio,updated_at FROM cml_reading WHERE user_id=:user AND book='yingxu'"),{'user':user.id})
+BOOK_LIMITS={'yingxu':136,'yiliang':58}
+def validate_book(book,chapter=None):
+    if book not in BOOK_LIMITS:raise HTTPException(404,'著作不存在。')
+    if chapter is not None and not (1<=int(chapter[1:])<=BOOK_LIMITS[book]):raise HTTPException(422,'章节不存在。')
+
+@app.get('/v1/reading/{book}')
+async def reading(book:str,user:User,db:DB):
+    validate_book(book)
+    result=await db.execute(text("SELECT chapter,scroll,ratio,updated_at FROM cml_reading WHERE user_id=:user AND book=:book"),{'user':user.id,'book':book})
     row=result.mappings().first()
     return dict(row) if row else {'chapter':None}
 
-@app.put('/v1/reading/yingxu')
-async def save_reading(body:ReadingInput,user:User,db:DB):
+@app.put('/v1/reading/{book}')
+async def save_reading(book:str,body:ReadingInput,user:User,db:DB):
+    validate_book(book,body.chapter)
     await rate(db,user,'reading',120)
     await db.execute(text('''INSERT INTO cml_reading(user_id,book,chapter,scroll,ratio)
-       VALUES(:user,'yingxu',:chapter,:scroll,:ratio) ON CONFLICT(user_id,book)
-       DO UPDATE SET chapter=EXCLUDED.chapter,scroll=EXCLUDED.scroll,ratio=EXCLUDED.ratio,updated_at=now()'''),{'user':user.id,**body.model_dump()})
-    await audit(db,user,'reading_synced','yingxu');await db.commit()
+       VALUES(:user,:book,:chapter,:scroll,:ratio) ON CONFLICT(user_id,book)
+       DO UPDATE SET chapter=EXCLUDED.chapter,scroll=EXCLUDED.scroll,ratio=EXCLUDED.ratio,updated_at=now()'''),{'user':user.id,'book':book,**body.model_dump()})
+    await audit(db,user,'reading_synced',book);await db.commit()
     return {'status':'saved'}
 
-@app.delete('/v1/reading/yingxu')
-async def delete_reading(user:User,db:DB):
-    await db.execute(text("DELETE FROM cml_reading WHERE user_id=:user AND book='yingxu'"),{'user':user.id})
-    await audit(db,user,'reading_deleted','yingxu');await db.commit()
+@app.delete('/v1/reading/{book}')
+async def delete_reading(book:str,user:User,db:DB):
+    validate_book(book)
+    await db.execute(text("DELETE FROM cml_reading WHERE user_id=:user AND book=:book"),{'user':user.id,'book':book})
+    await audit(db,user,'reading_deleted',book);await db.commit()
     return {'status':'deleted'}
 
 @app.get('/v1/admin/overview')

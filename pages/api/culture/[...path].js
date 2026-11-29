@@ -16,7 +16,7 @@ const BUSINESS_ROUTES = [
   [/^posts\/[a-f0-9-]{36}$/, ['GET', 'DELETE']],
   [/^posts\/[a-f0-9-]{36}\/replies$/, ['POST']],
   [/^posts\/[a-f0-9-]{36}\/report$/, ['POST']],
-  [/^reading\/yingxu$/, ['GET', 'PUT', 'DELETE']],
+  [/^reading\/(?:yingxu|yiliang)$/, ['GET', 'PUT', 'DELETE']],
   [/^admin\/overview$/, ['GET']],
   [/^admin\/posts$/, ['GET']],
   [/^admin\/posts\/[a-f0-9-]{36}$/, ['PATCH']],

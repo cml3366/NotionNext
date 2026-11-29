@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { PageMeta, SectionIntro } from '@/components/culture/Shell'
 import { api } from '@/lib/culture/client'
-import manifest from '@/content/books/yingxu/manifest.json'
+import { books } from '@/lib/culture/books'
 export default function Account() {
   const [user, setUser] = useState(null),
     [mode, setMode] = useState('login'),
@@ -16,7 +16,19 @@ export default function Account() {
       const p = await api('auth/profile')
       setUser(p)
       try {
-        setReading(await api('reading/yingxu'))
+        setReading(
+          Object.fromEntries(
+            await Promise.all(
+              books.map(async book => {
+                try {
+                  return [book.slug, await api(`reading/${book.slug}`)]
+                } catch {
+                  return [book.slug, null]
+                }
+              })
+            )
+          )
+        )
       } catch {}
     } catch (e) {
       if (e.status !== 401) setError(e.message)
@@ -82,7 +94,6 @@ export default function Account() {
       setBusy(false)
     }
   }
-  const chapter = manifest.chapters.find(c => c.id === reading?.chapter)
   return (
     <div className='cw-wrap cw-section'>
       <PageMeta title='我的空间' />
@@ -102,7 +113,7 @@ export default function Account() {
             一个自己的空间。
           </h2>
           <p>
-            《盈虚赋》始终免费开放。
+            两部原创著作，始终免费开放。
             <br />
             登录后，可将阅读进度同步到个人空间。
           </p>
@@ -123,26 +134,37 @@ export default function Account() {
                 </div>
               )}
               <h3>我的阅读</h3>
-              <p>
-                {chapter
-                  ? `上次阅读：${chapter.title}`
-                  : '尚未同步云端进度。本机阅读进度仍保留在阅读器中。'}
-              </p>
-              <div className='cw-action-row'>
-                <Link
-                  className='cw-button cw-button-dark'
-                  href={
-                    chapter
-                      ? `/books/yingxu/${chapter.id}?cloud=1`
-                      : '/books/yingxu'
-                  }
-                >
-                  {chapter ? '继续阅读' : '进入电子书房'}
-                </Link>
-                <Link className='cw-text-link' href='/community'>
-                  参与交流
-                </Link>
+              <div className='cw-account-books'>
+                {books.map(book => {
+                  const chapter = book.chapters.find(
+                    c => c.id === reading?.[book.slug]?.chapter
+                  )
+                  return (
+                    <div key={book.slug}>
+                      <span className='cw-eyebrow'>{book.category}</span>
+                      <h4>{book.title}</h4>
+                      <p>
+                        {chapter
+                          ? `上次阅读：${chapter.title}`
+                          : '尚未同步云端进度。可直接免费阅读。'}
+                      </p>
+                      <Link
+                        className='cw-text-link'
+                        href={
+                          chapter
+                            ? `/books/${book.slug}/${chapter.id}?cloud=1`
+                            : `/books/${book.slug}`
+                        }
+                      >
+                        {chapter ? '继续阅读' : '开始阅读'} →
+                      </Link>
+                    </div>
+                  )
+                })}
               </div>
+              <Link className='cw-text-link' href='/community'>
+                参与交流 →
+              </Link>
               {user.is_admin && (
                 <p>
                   <Link href='/admin' className='cw-text-link'>

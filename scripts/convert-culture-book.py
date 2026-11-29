@@ -18,6 +18,7 @@ def text_of(el):
     return ''.join(n.text or '' for n in el.iter() if n.tag in (q('t'), '{%s}t' % M))
 
 source, target = Path(sys.argv[1]), Path(sys.argv[2])
+metadata = json.loads(Path(sys.argv[3]).read_text(encoding='utf-8-sig')) if len(sys.argv) > 3 else {}
 target.mkdir(parents=True, exist_ok=True)
 with zipfile.ZipFile(source) as z:
     root = ET.fromstring(z.read('word/document.xml'))
@@ -135,6 +136,27 @@ with zipfile.ZipFile(source) as z:
             body_text.append(plain)
 
     for chapter in chapters:
+        # Some manuscripts contain Markdown tables as ordinary Word paragraphs.
+        # Render those rows as accessible tables, retaining their exact source text.
+        if metadata.get('markdownTables'):
+            rendered = []
+            i = 0
+            blocks = chapter['blocks']
+            while i < len(blocks):
+                if blocks[i]['text'].strip().startswith('|'):
+                    group = []
+                    while i < len(blocks) and blocks[i]['text'].strip().startswith('|'):
+                        group.append(blocks[i]); i += 1
+                    rows = []
+                    for b in group:
+                        cells = b['text'].strip().strip('|').split('|')
+                        if all(re.fullmatch(r'\s*:?-+:?\s*', c) for c in cells): continue
+                        rows.append('<tr>' + ''.join('<td><p>%s</p></td>' % html.escape(c.strip()) for c in cells) + '</tr>')
+                    rendered.append({'type':'table','html':'<div class="book-table-wrap" tabindex="0" aria-label="可横向滚动的表格"><table><tbody>'+''.join(rows)+'</tbody></table></div>','text':''.join(b['text'] for b in group)})
+                    table_count += 1
+                else:
+                    rendered.append(blocks[i]); i += 1
+            chapter['blocks'] = rendered
         chapter_notes = set(re.findall(r'#note-([a-z]+\d+)', ''.join(b['html'] for b in chapter['blocks'])))
         for key in sorted(chapter_notes):
             note = notes.get(key, '')
@@ -149,5 +171,6 @@ with zipfile.ZipFile(source) as z:
         'volumes': headings,
         'chapters': [{k: c[k] for k in ('id', 'title', 'volume', 'characters')} for c in chapters]
     }
+    manifest.update({k:v for k,v in metadata.items() if k != 'markdownTables'})
     (target / 'manifest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps({'chapters': len(chapters), 'characters': manifest['characters'], 'tables': table_count, 'notes': len(notes), 'volumes': headings}, ensure_ascii=False, indent=2))

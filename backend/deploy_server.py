@@ -41,6 +41,8 @@ config={
   'Image':source['Image'],'Entrypoint':source['Config']['Entrypoint'],
   'Cmd':['uvicorn','cml3366.api:app','--host','0.0.0.0','--port','8000','--workers','1'],
   'WorkingDir':'/app','User':source['Config']['User'],'Env':source['Config']['Env']+['PYTHONDONTWRITEBYTECODE=1'],
+  'Healthcheck':{'Test':['CMD','python','-c',"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/v1/health',timeout=4).read()"],
+    'Interval':30000000000,'Timeout':5000000000,'StartPeriod':15000000000,'Retries':3},
   'ExposedPorts':{'8000/tcp':{}},
   'HostConfig':{'NetworkMode':source['HostConfig']['NetworkMode'],'Mounts':mounts,
     'PortBindings':{'8000/tcp':[{'HostIp':'127.0.0.1','HostPort':'8011'}]},
